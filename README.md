@@ -49,13 +49,12 @@ Download that folder and pass it as `MODEL_FOLDER`. It is laid out as follows:
 ```
 MODEL_FOLDER/
   ├ SSNet/SSNet.pth
-  ├ PNet/PNet.pth
-  └ HNet/HNet.pth
+  └ PHNet/PHNet.pth
 ```
 
-SSNet, PNet, and HNet are each a single 2.5D U-Net. PNet and HNet read the slicing plane from an extra input channel, so there is one weight file per network rather than one file per anatomical view.
+SSNet (skull stripping) and PHNet are each a single 2.5D U-Net. PHNet reads the slicing plane from an extra input channel and has two output heads: 139 parcellation classes and 3 hemisphere classes (background, left, right).
 
-A training checkpoint directory is also accepted. If `SSNet/SSNet.pth` is absent, OpenMAP-T2 loads `stripping/models/model.pth`, `parcellation/models/model.pth`, and `hemisphere/models/model.pth` (or the latest `epoch_*.pth`).
+A training checkpoint directory is also accepted. If `SSNet/SSNet.pth` is absent, OpenMAP-T2 loads `stripping/models/model.pth` and `parc_hemi/models/model.pth` (or the latest `epoch_*.pth`).
 
 ## Installation with pip (Alternative)
 
@@ -142,7 +141,7 @@ CSV regional volumes are always counted on the 1 mm grid. Each voxel is 1 mm³, 
 1. N4 bias-field correction, canonical orientation, and resampling to 1 mm 256³ when needed.
 2. Skull stripping with a 3-channel 2.5D network on axial, coronal, and sagittal views.
 3. Histogram matching of the stripped brain, then a center-of-mass crop to 224³.
-4. 139-class parcellation (axial, coronal, sagittal) and hemisphere segmentation (axial, coronal).
+4. 139-class parcellation and hemisphere segmentation with one two-head network (axial, coronal, sagittal).
 5. Fusion to 280 regions, including the internal/external split of selected sulcal CSF, then return to the 256³ grid.
 
 ## Output

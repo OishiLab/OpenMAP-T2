@@ -1,4 +1,4 @@
-"""Load the three OpenMAP-T2 weight files."""
+"""Load the two OpenMAP-T2 weight files."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ import torch.nn as nn
 
 from utils.models.network import UNet
 
-# Public layout:  MODEL_FOLDER/{SSNet,PNet,HNet}/*.pth
-# Research layout: MODEL_FOLDER/{stripping,parcellation,hemisphere}/models/model.pth
+# Public layout:  MODEL_FOLDER/{SSNet,PHNet}/*.pth
+# Research layout: MODEL_FOLDER/{stripping,parc_hemi}/models/model.pth
+# PHNet has 142 outputs: 139 parcellation classes followed by 3 hemisphere classes.
 PHASES = (
     ("stripping", "SSNet", "SSNet.pth", 3, 1),
-    ("parcellation", "PNet", "PNet.pth", 4, 139),
-    ("hemisphere", "HNet", "HNet.pth", 4, 3),
+    ("parc_hemi", "PHNet", "PHNet.pth", 4, 142),
 )
 
 
@@ -59,13 +59,13 @@ def _load_one(model_dir: Path, phase: str, folder: str, filename: str, ch_in: in
     return model
 
 
-def load_model(opt, device: torch.device) -> tuple[nn.Module, nn.Module, nn.Module]:
-    """Return (ssnet, pnet, hnet) on `device` in eval mode."""
+def load_model(opt, device: torch.device) -> tuple[nn.Module, nn.Module]:
+    """Return (ssnet, phnet) on `device` in eval mode."""
     model_dir = Path(os.path.abspath(opt.m))
     if not model_dir.is_dir():
         raise FileNotFoundError(f"Model folder does not exist: {model_dir}")
-    ssnet, pnet, hnet = (
+    ssnet, phnet = (
         _load_one(model_dir, phase, folder, filename, ch_in, ch_out, device)
         for phase, folder, filename, ch_in, ch_out in PHASES
     )
-    return ssnet, pnet, hnet
+    return ssnet, phnet

@@ -16,8 +16,7 @@ from utils.output.make_csv import make_csv
 from utils.output.make_level import create_parcellated_images
 from utils.output.output_space import OUTPUT_SPACE_CHOICES, save_label_volume
 from utils.output.processing_log import ProcessingLog
-from utils.pipeline.hemisphere import hemisphere
-from utils.pipeline.parcellate import parcellation
+from utils.pipeline.parc_hemi import parcellation_hemisphere
 from utils.pipeline.postprocessing import postprocessing
 from utils.pipeline.preprocessing import preprocessing
 from utils.pipeline.stripping import stripping
@@ -27,7 +26,7 @@ def create_parser():
     parser = argparse.ArgumentParser(description="Run inference with OpenMAP-T2 on T2-weighted brain MRI.")
     parser.add_argument("-i", required=True, help="Input folder containing NIfTI files (.nii or .nii.gz).")
     parser.add_argument("-o", required=True, help="Output folder. Created if it does not exist.")
-    parser.add_argument("-m", required=True, help="Folder of pretrained SSNet, PNet, and HNet weights.")
+    parser.add_argument("-m", required=True, help="Folder of pretrained SSNet and PHNet weights.")
     parser.add_argument(
         "--output-ext",
         default=".nii.gz",
@@ -85,7 +84,7 @@ def main():
     print(f"Using device: {device} (amp={use_amp})")
 
     try:
-        ssnet, pnet, hnet = load_model(opt, device)
+        ssnet, phnet = load_model(opt, device)
         print("Load complete !!")
     except Exception as exc:
         print(f"Error during model loading: {exc}")
@@ -134,8 +133,7 @@ def main():
                 processing_log.add_skipped(path, basename, "Pipeline stopped early (--only-skull-stripping).")
                 continue
 
-            parcellated = parcellation(cropped, pnet, device, opt.batch_size, use_amp)
-            separated = hemisphere(cropped, hnet, device, opt.batch_size, use_amp)
+            parcellated, separated = parcellation_hemisphere(cropped, phnet, device, opt.batch_size, use_amp)
             output = postprocessing(parcellated, separated, shift)
             processing_log.check_low_volume(path, basename, output)
             make_csv(output, output_dir, basename)

@@ -1,4 +1,4 @@
-"""2.5D slice inference shared by stripping, parcellation, and hemisphere."""
+"""2.5D slice inference shared by stripping and the parcellation/hemisphere network."""
 
 from __future__ import annotations
 
@@ -24,8 +24,12 @@ def forward_plane(
     batch_size: int,
     use_amp: bool,
     binary: bool,
+    heads: tuple[int, ...] = (),
 ) -> torch.Tensor:
-    """Run a 2.5D network along axis 0. `volume` is (depth, height, width)."""
+    """Run a 2.5D network along axis 0. `volume` is (depth, height, width).
+
+    heads: for a multi-head network the logits are split along the channel axis and each head gets its own softmax.
+    """
     depth, height, width = volume.shape
     padded = np.pad(volume, [(1, 1), (0, 0), (0, 0)], mode="constant", constant_values=float(volume.min()))
     n_in = 3 if direction is None else 4
@@ -47,6 +51,12 @@ def forward_plane(
             logits = model(torch.from_numpy(batch).to(device, non_blocking=True))
             if binary:
                 out[start:stop] = torch.sigmoid(logits)[:, 0].float().cpu()
+            elif heads:
+                parts, a = [], 0
+                for n in heads:
+                    parts.append(torch.softmax(logits[:, a : a + n].float(), dim=1))
+                    a += n
+                out[start:stop] = torch.cat(parts, dim=1).cpu()
             else:
                 out[start:stop] = torch.softmax(logits.float(), dim=1).cpu()
     return out
