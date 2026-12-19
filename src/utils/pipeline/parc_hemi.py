@@ -29,23 +29,32 @@ def parcellation_hemisphere(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return (139-class parcellation, hemisphere map).
 
-    Each head is softmax-normalised per plane, summed over the axial, coronal and sagittal planes, then argmax'd.
+    Each head is softmax-normalised per plane, summed over the coronal, sagittal and axial planes, then argmax'd.
     """
     volume = preprocess_intensity(voxel)
-    kwargs = dict(
-        model=model,
-        device=device,
-        n_classes=N_PARC + N_HEMI,
-        batch_size=batch_size,
-        use_amp=use_amp,
-        binary=False,
-        heads=(N_PARC, N_HEMI),
+    # One (142, X, Y, Z) accumulator; each plane writes straight into a permuted view of it.
+    acc = torch.empty((N_PARC + N_HEMI, *volume.shape), dtype=torch.float32)
+    planes = (
+        (volume.transpose(1, 2, 0), "coronal", (2, 0, 3, 1)),
+        (volume, "sagittal", (1, 0, 2, 3)),
+        (volume.transpose(2, 1, 0), "axial", (3, 0, 2, 1)),
     )
-    acc = forward_plane(volume.transpose(1, 2, 0), direction=DIRECTION_VALUE["coronal"], **kwargs).permute(1, 3, 0, 2)
-    acc = acc + forward_plane(volume, direction=DIRECTION_VALUE["sagittal"], **kwargs).permute(1, 0, 2, 3)
-    acc = acc + forward_plane(volume.transpose(2, 1, 0), direction=DIRECTION_VALUE["axial"], **kwargs).permute(1, 3, 2, 0)
-    if device.type == "cuda":
-        torch.cuda.empty_cache()
+    for k, (plane, name, inverse) in enumerate(planes):
+        forward_plane(
+            plane,
+            model=model,
+            device=device,
+            n_classes=N_PARC + N_HEMI,
+            direction=DIRECTION_VALUE[name],
+            batch_size=batch_size,
+            use_amp=use_amp,
+            binary=False,
+            out_view=acc.permute(*inverse),
+            accumulate=k > 0,
+            heads=(N_PARC, N_HEMI),
+        )
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
     parc = torch.argmax(acc[:N_PARC], dim=0).numpy().astype(np.uint16)
     fused = torch.argmax(acc[N_PARC:], dim=0).numpy().astype(np.int16)
     del acc
